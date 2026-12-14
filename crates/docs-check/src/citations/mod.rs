@@ -12,7 +12,7 @@
 //! Responsibilities:
 //!
 //! - `source`: requiring each `.rs` path in a code span to exist, and refusing a line suffix.
-//! - `module`: requiring each module path and `snake_case` name in `CLAUDE.md` to resolve.
+//! - `module`: requiring each module path and `snake_case` name in `AGENTS.md` to resolve.
 //! - `include`: requiring the target of each `{{#include}}`, `{{#rustdoc_include}}` and
 //!   `{{#playground}}` directive in a book chapter to be a file.
 //! - `span`: finding the code spans of a document, outside fenced blocks.

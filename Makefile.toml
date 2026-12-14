@@ -106,7 +106,7 @@ description = "The cargo test run behind the test step"
 # with no shell script to port and no sixth gate step to keep in sync with the five. The guards
 # read the whole repository, not one crate, so `dod-crate airsl` and `dod-crate airsl-cli` do not
 # run them; `dod` and `dod-crate docs-check` do. What they assert is listed in that crate's
-# module docs and in CLAUDE.md.
+# module docs and in AGENTS.md.
 #
 # The `test` step is this command plus `native-load` and `native-refusals`, which are what test
 # the native module: a module-mode build cannot link a Rust test, so the module is loaded into

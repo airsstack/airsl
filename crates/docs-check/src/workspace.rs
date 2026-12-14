@@ -8,7 +8,7 @@
 //!
 //! - The repository root, derived from this crate's own manifest directory.
 //! - The crate directories under `crates/`, and the crate a given document belongs to.
-//! - The documents whose prose is checked: the repository `CLAUDE.md` and `README.md`, and every
+//! - The documents whose prose is checked: the repository `AGENTS.md` and `README.md`, and every
 //!   `README.md` under `crates/`.
 //! - Folding CRLF to LF, so a checkout that converted line endings reads the same as one that did
 //!   not.
@@ -67,17 +67,17 @@ pub(crate) fn crate_dirs(root: &Path) -> Vec<PathBuf> {
 }
 
 /// The crate directory a document sits in, or `None` for a document outside every crate (the
-/// repository `CLAUDE.md` and `README.md`).
+/// repository `AGENTS.md` and `README.md`).
 pub(crate) fn citing_crate(doc: &Path, root: &Path) -> Option<PathBuf> {
     let under_crates = doc.strip_prefix(root.join("crates")).ok()?;
     let name = under_crates.components().next()?;
     Some(root.join("crates").join(name))
 }
 
-/// The documents whose citations are checked: the repository `CLAUDE.md` and `README.md`, then
+/// The documents whose citations are checked: the repository `AGENTS.md` and `README.md`, then
 /// every `README.md` under `crates/` (the crate READMEs and each example's), sorted.
 pub(crate) fn documents(root: &Path) -> Vec<PathBuf> {
-    let mut docs = vec![root.join("CLAUDE.md"), root.join("README.md")];
+    let mut docs = vec![root.join("AGENTS.md"), root.join("README.md")];
     let mut readmes: Vec<PathBuf> = WalkDir::new(root.join("crates"))
         .into_iter()
         .filter_map(Result::ok)
@@ -99,10 +99,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_root_holds_the_workspace_manifest_and_claude_md() {
+    fn the_root_holds_the_workspace_manifest_and_agents_md() {
         let root = root();
         assert!(root.join("Cargo.toml").is_file(), "{}", root.display());
-        assert!(root.join("CLAUDE.md").is_file(), "{}", root.display());
+        assert!(root.join("AGENTS.md").is_file(), "{}", root.display());
         assert!(root.join("crates").join("docs-check").is_dir());
     }
 
@@ -128,7 +128,7 @@ mod tests {
             citing_crate(&nested, root),
             Some(root.join("crates").join("a"))
         );
-        assert_eq!(citing_crate(&root.join("CLAUDE.md"), root), None);
+        assert_eq!(citing_crate(&root.join("AGENTS.md"), root), None);
         assert_eq!(citing_crate(&root.join("book/src/x.md"), root), None);
     }
 
@@ -152,7 +152,7 @@ mod tests {
         assert_eq!(
             shown,
             [
-                "CLAUDE.md",
+                "AGENTS.md",
                 "README.md",
                 "crates/a/README.md",
                 "crates/b/examples/z/README.md"

@@ -1,16 +1,16 @@
 //! The `cargo make` tasks that the shipped prose names, held to `Makefile.toml`.
 //!
 //! Its own module because its subject is a command rather than a path, an output or a version, and
-//! no other guard parses `Makefile.toml` as TOML. `CLAUDE.md` describes what `cargo make dod` runs,
+//! no other guard parses `Makefile.toml` as TOML. `AGENTS.md` describes what `cargo make dod` runs,
 //! and a README or a book chapter tells a reader to run a task; a task that is renamed or dropped,
-//! or a step added to the gate that `CLAUDE.md` never mentions, leaves that prose false and nothing
+//! or a step added to the gate that `AGENTS.md` never mentions, leaves that prose false and nothing
 //! in the build notices.
 //!
 //! Responsibilities:
 //!
 //! - Reading the tasks declared under `[tasks.<name>]` in `Makefile.toml` as TOML.
 //! - Finding every `cargo make <task>` in a fenced code block or an inline code span of the
-//!   documents `workspace::documents` lists (`CLAUDE.md`, the root `README.md` and every
+//!   documents `workspace::documents` lists (`AGENTS.md`, the root `README.md` and every
 //!   `README.md` under `crates/`, the examples' included) and of every chapter directly in
 //!   `book/src/`, and requiring the task to be declared. The flags of `cargo make --help` are read:
 //!   `-t` and `--task` name the task, a flag that takes a value is skipped with it, any other flag
@@ -19,7 +19,7 @@
 //!   `skip_core_tasks`, so cargo-make's built-in tasks do not exist and no task is excepted.
 //! - Requiring every task that `dod` lists in its `dependencies`, and every task that one of those
 //!   lists in its own, to be written as `cargo make <step>` in a code span or a code block of
-//!   `CLAUDE.md`. A bare `test` or `clippy` would be satisfied by the CLI subcommand, `cargo test`
+//!   `AGENTS.md`. A bare `test` or `clippy` would be satisfied by the CLI subcommand, `cargo test`
 //!   or a lint path, so the command form is the one that names a step. No step is excepted as
 //!   plumbing: each is part of what the gate runs.
 //! - Reporting a `Makefile.toml`, a document or the chapter directory that cannot be read, and a
@@ -41,13 +41,13 @@ use crate::workspace::{documents, toml_error_line};
 const MAKEFILE: &str = "Makefile.toml";
 
 /// The document that must name the gate's steps, relative to the repository root.
-const CLAUDE_MD: &str = "CLAUDE.md";
+const AGENTS_MD: &str = "AGENTS.md";
 
 /// The chapter directory of the book, relative to the repository root; every `.md` file directly
 /// in it is scanned.
 const BOOK_SRC: &str = "book/src";
 
-/// The task whose steps `CLAUDE.md` must name.
+/// The task whose steps `AGENTS.md` must name.
 const GATE: &str = "dod";
 
 /// The flags of `cargo make --help` (cargo-make 0.37) that take the next word as their value,
@@ -388,16 +388,16 @@ fn gate_steps(makefile: &Value) -> Option<Vec<(&str, &str)>> {
     Some(steps)
 }
 
-/// One line for every step of the gate that no code of `claude` runs as `cargo make <step>`, in
+/// One line for every step of the gate that no code of `guidance` runs as `cargo make <step>`, in
 /// the order of [`gate_steps`], or one line saying the gate has no steps to name.
-fn unnamed_step_problems(claude: &str, makefile: &Value) -> Vec<String> {
+fn unnamed_step_problems(guidance: &str, makefile: &Value) -> Vec<String> {
     let Some(steps) = gate_steps(makefile) else {
         return vec![format!(
             "{MAKEFILE}: task `{GATE}` lists no `dependencies`, so there are no steps of \
-             `cargo make {GATE}` for {CLAUDE_MD} to name"
+             `cargo make {GATE}` for {AGENTS_MD} to name"
         )];
     };
-    let regions = code_regions(claude);
+    let regions = code_regions(guidance);
     steps
         .into_iter()
         .filter(|(step, _)| {
@@ -407,7 +407,7 @@ fn unnamed_step_problems(claude: &str, makefile: &Value) -> Vec<String> {
         })
         .map(|(step, parent)| {
             format!(
-                "{CLAUDE_MD}: never names `{step}`, which `cargo make {GATE}` runs through \
+                "{AGENTS_MD}: never names `{step}`, which `cargo make {GATE}` runs through \
                  `{parent}`"
             )
         })
@@ -484,7 +484,7 @@ fn problems(root: &Path) -> Vec<String> {
         match read_document(root, rel) {
             Ok(text) => {
                 found.extend(unknown_task_problems(rel, &text, &declared));
-                if rel == CLAUDE_MD {
+                if rel == AGENTS_MD {
                     found.extend(unnamed_step_problems(&text, &makefile));
                 }
             }
@@ -533,9 +533,9 @@ dependencies = ["test-cargo", "native-load", { name = "native-refusals" }]
 [tasks.dod-crate]
 "#;
 
-    /// A `CLAUDE.md` that names every step as `cargo make <step>` in a code block or a code span,
+    /// An `AGENTS.md` that names every step as `cargo make <step>` in a code block or a code span,
     /// and also uses `test` and `clippy` for other things: a CLI subcommand, `cargo test`, a lint.
-    const CLAUDE: &str = "\
+    const AGENTS: &str = "\
 ## Commands
 
 ```bash
@@ -558,14 +558,14 @@ crate, and `clippy::pedantic` is a lint.
         fs::write(path, content).unwrap();
     }
 
-    /// A whole valid tree: the makefile above, the `CLAUDE.md` above, and the READMEs (root, two
+    /// A whole valid tree: the makefile above, the `AGENTS.md` above, and the READMEs (root, two
     /// crates, the examples index and one example) and a book chapter that run only declared tasks.
     /// Every test changes one input of it.
     fn fixture() -> TempDir {
         let dir = TempDir::new().unwrap();
         let root = dir.path();
         write(root, "Makefile.toml", MAKEFILE);
-        write(root, "CLAUDE.md", CLAUDE);
+        write(root, "AGENTS.md", AGENTS);
         write(root, "README.md", "Run `cargo make rocks` to pack.\n");
         write(root, "crates/airsl/README.md", "No tasks here.\n");
         write(root, "crates/airsl/examples/README.md", "No tasks here.\n");
@@ -596,9 +596,9 @@ crate, and `clippy::pedantic` is a lint.
         )
     }
 
-    /// The refusal line for a step that `CLAUDE.md` never names.
+    /// The refusal line for a step that `AGENTS.md` never names.
     fn unnamed(step: &str, parent: &str) -> String {
-        format!("CLAUDE.md: never names `{step}`, which `cargo make dod` runs through `{parent}`")
+        format!("AGENTS.md: never names `{step}`, which `cargo make dod` runs through `{parent}`")
     }
 
     #[test]
@@ -612,12 +612,12 @@ crate, and `clippy::pedantic` is a lint.
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &format!("{CLAUDE}\n```bash\ncargo make nosuch\n```\n"),
+            "AGENTS.md",
+            &format!("{AGENTS}\n```bash\ncargo make nosuch\n```\n"),
         );
         assert_eq!(
             problems(dir.path()),
-            vec![unknown("CLAUDE.md", 17, "nosuch")]
+            vec![unknown("AGENTS.md", 17, "nosuch")]
         );
     }
 
@@ -878,12 +878,12 @@ crate, and `clippy::pedantic` is a lint.
     }
 
     #[test]
-    fn dropping_native_refusals_from_claude_md_is_reported_through_its_parent() {
+    fn dropping_native_refusals_from_agents_md_is_reported_through_its_parent() {
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &CLAUDE.replace(", then\n`cargo make native-refusals`", ""),
+            "AGENTS.md",
+            &AGENTS.replace(", then\n`cargo make native-refusals`", ""),
         );
         assert_eq!(
             problems(dir.path()),
@@ -892,12 +892,12 @@ crate, and `clippy::pedantic` is a lint.
     }
 
     #[test]
-    fn a_first_level_step_that_claude_md_never_names_is_reported_through_dod() {
+    fn a_first_level_step_that_agents_md_never_names_is_reported_through_dod() {
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &CLAUDE
+            "AGENTS.md",
+            &AGENTS
                 .replace(
                     "cargo make fmt-check    # formatting, without rewriting\n",
                     "",
@@ -915,8 +915,8 @@ crate, and `clippy::pedantic` is a lint.
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &CLAUDE.replace(
+            "AGENTS.md",
+            &AGENTS.replace(
                 "cargo make fmt-check    # formatting, without rewriting\n",
                 "",
             ),
@@ -925,12 +925,12 @@ crate, and `clippy::pedantic` is a lint.
     }
 
     #[test]
-    fn a_step_that_claude_md_calls_by_a_bare_name_in_a_span_is_not_named() {
+    fn a_step_that_agents_md_calls_by_a_bare_name_in_a_span_is_not_named() {
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &CLAUDE.replace("`cargo make native-refusals`", "`native-refusals`"),
+            "AGENTS.md",
+            &AGENTS.replace("`cargo make native-refusals`", "`native-refusals`"),
         );
         assert_eq!(
             problems(dir.path()),
@@ -943,8 +943,8 @@ crate, and `clippy::pedantic` is a lint.
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &CLAUDE.replace("`cargo make native-refusals`", "native-refusals"),
+            "AGENTS.md",
+            &AGENTS.replace("`cargo make native-refusals`", "native-refusals"),
         );
         assert_eq!(
             problems(dir.path()),
@@ -957,8 +957,8 @@ crate, and `clippy::pedantic` is a lint.
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &CLAUDE.replace("The\n`cargo make test` step runs", "The\ntests step runs"),
+            "AGENTS.md",
+            &AGENTS.replace("The\n`cargo make test` step runs", "The\ntests step runs"),
         );
         assert_eq!(problems(dir.path()), vec![unnamed("test", "dod")]);
     }
@@ -968,8 +968,8 @@ crate, and `clippy::pedantic` is a lint.
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
-            &CLAUDE.replace("`cargo make clippy` and ", "the lint step and "),
+            "AGENTS.md",
+            &AGENTS.replace("`cargo make clippy` and ", "the lint step and "),
         );
         assert_eq!(problems(dir.path()), vec![unnamed("clippy", "dod")]);
     }
@@ -979,7 +979,7 @@ crate, and `clippy::pedantic` is a lint.
         let dir = fixture();
         write(
             dir.path(),
-            "CLAUDE.md",
+            "AGENTS.md",
             "`cargo make fmt-check` `cargo make clippy` `cargo make doc` `cargo make test-doc` \
              `cargo make test-cargo` `cargo make native-load` `cargo make native-refusals`\n",
         );
@@ -994,7 +994,7 @@ crate, and `clippy::pedantic` is a lint.
             "Makefile.toml",
             "[tasks.dod]\ndependencies = [\"a\", \"b\"]\n[tasks.a]\ndependencies = [\"b\"]\n",
         );
-        write(dir.path(), "CLAUDE.md", "`cargo make a`\n");
+        write(dir.path(), "AGENTS.md", "`cargo make a`\n");
         quiet_documents(dir.path());
         assert_eq!(problems(dir.path()), vec![unnamed("b", "dod")]);
     }
@@ -1028,13 +1028,13 @@ crate, and `clippy::pedantic` is a lint.
     fn a_makefile_whose_dod_lists_no_steps_is_reported() {
         let dir = fixture();
         write(dir.path(), "Makefile.toml", "[tasks.rocks]\n");
-        write(dir.path(), "CLAUDE.md", "Nothing to run.\n");
+        write(dir.path(), "AGENTS.md", "Nothing to run.\n");
         quiet_documents(dir.path());
         assert_eq!(
             problems(dir.path()),
             vec![
                 "Makefile.toml: task `dod` lists no `dependencies`, so there are no steps of \
-                 `cargo make dod` for CLAUDE.md to name"
+                 `cargo make dod` for AGENTS.md to name"
             ]
         );
     }
@@ -1073,7 +1073,7 @@ crate, and `clippy::pedantic` is a lint.
     }
 
     #[test]
-    fn the_prose_names_only_tasks_the_makefile_declares_and_claude_md_names_every_step() {
+    fn the_prose_names_only_tasks_the_makefile_declares_and_agents_md_names_every_step() {
         assert_eq!(problems(&workspace::root()), Vec::<String>::new());
     }
 }
