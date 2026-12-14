@@ -422,7 +422,7 @@ mod tests {
         );
         assert_eq!(
             plan(Some(b"{\"a\":\"\xFF\"}")).unwrap_err().into_reason(),
-            "it is not plain JSON (invalid unicode code point at line 1 column 8)"
+            "it is not plain JSON (invalid unicode code point at line 1 column 7)"
         );
     }
 
