@@ -232,13 +232,13 @@ mod tests {
 
     #[test]
     fn a_root_document_needs_the_crate_prefix() {
-        assert!(check("CLAUDE.md", "crates/a/src/engine.rs").is_empty());
+        assert!(check("AGENTS.md", "crates/a/src/engine.rs").is_empty());
         for cited in ["src/engine.rs", "engine.rs", "crates/a/src/gone.rs"] {
-            let found = check("CLAUDE.md", cited);
+            let found = check("AGENTS.md", cited);
             assert_eq!(found.len(), 1, "{cited}: {found:?}");
-            assert!(found[0].starts_with("CLAUDE.md:1: cites"), "{found:?}");
+            assert!(found[0].starts_with("AGENTS.md:1: cites"), "{found:?}");
         }
-        assert!(check("CLAUDE.md", "src/engine.rs")[0].contains("`crates/<name>/` prefix"));
+        assert!(check("AGENTS.md", "src/engine.rs")[0].contains("`crates/<name>/` prefix"));
     }
 
     #[test]
@@ -255,7 +255,7 @@ mod tests {
         let tmp = workspace();
         let root = tmp.path();
         let text = "```\n`src/gone.rs`\n```\n";
-        assert!(problems(&root.join("CLAUDE.md"), text, root).is_empty());
+        assert!(problems(&root.join("AGENTS.md"), text, root).is_empty());
     }
 
     #[test]
@@ -263,9 +263,9 @@ mod tests {
         let root = root();
         let docs = documents(&root);
         assert!(
-            docs.first().is_some_and(|claude| claude.is_file()),
+            docs.first().is_some_and(|guidance| guidance.is_file()),
             "{} is missing, so the repository's own citations went unchecked",
-            root.join("CLAUDE.md").display(),
+            root.join("AGENTS.md").display(),
         );
         let found: Vec<String> = docs
             .iter()

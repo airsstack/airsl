@@ -8,7 +8,7 @@
 //! Responsibilities:
 //!
 //! - Finding every `https://airsstack.github.io/airsl/…` address in the `.rs` files under
-//!   `crates/` (this crate's own excepted), the repository `CLAUDE.md`, `README.md` and
+//!   `crates/` (this crate's own excepted), the repository `AGENTS.md`, `README.md` and
 //!   `CHANGELOG.md`, and every crate README.
 //! - Requiring a `….html` address to name a chapter that exists in `book/src/` and that
 //!   `book/src/SUMMARY.md` lists, since `mdbook` publishes only what the summary lists.
@@ -516,9 +516,9 @@ mod tests {
     }
 
     #[test]
-    fn a_link_in_claude_md_and_the_root_readme_is_checked() {
+    fn a_link_in_agents_md_and_the_root_readme_is_checked() {
         let dir = fixture();
-        for doc in ["CLAUDE.md", "README.md"] {
+        for doc in ["AGENTS.md", "README.md"] {
             write(
                 dir.path(),
                 doc,
@@ -528,7 +528,7 @@ mod tests {
         assert_eq!(
             problems(dir.path()),
             vec![
-                "CLAUDE.md:1: `https://airsstack.github.io/airsl/gone.html` names no chapter: \
+                "AGENTS.md:1: `https://airsstack.github.io/airsl/gone.html` names no chapter: \
                  book/src/gone.md does not exist"
                     .to_owned(),
                 "README.md:1: `https://airsstack.github.io/airsl/gone.html` names no chapter: \

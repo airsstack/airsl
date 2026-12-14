@@ -1,4 +1,4 @@
-//! Module paths and `snake_case` names cited in the repository `CLAUDE.md`, checked against the code.
+//! Module paths and `snake_case` names cited in the repository `AGENTS.md`, checked against the code.
 //!
 //! Its own module because a module path is a different promise from a file path: `require::loader`
 //! names a Rust module, and a module path stays the same spelling when its file moves or folds into
@@ -52,7 +52,7 @@ const NOT_A_WORKSPACE_MODULE: [&str; 9] = [
     "std", "core", "alloc", "crate", "self", "super", "clippy", "rustc", "rustdoc",
 ];
 
-/// Lone names that `CLAUDE.md` cites on purpose as what not to write, each with the reason it is
+/// Lone names that `AGENTS.md` cites on purpose as what not to write, each with the reason it is
 /// not looked up. Every entry is a deliberate exception to the rule that a cited name exists, so
 /// it carries the reason and nothing else is exempt.
 const ANTI_EXAMPLES: [(&str, &str); 1] = [(
@@ -488,7 +488,7 @@ fn sources_text(root: &Path) -> String {
     text
 }
 
-/// Whether `name` is one of the deliberate bad examples `CLAUDE.md` may cite.
+/// Whether `name` is one of the deliberate bad examples `AGENTS.md` may cite.
 fn is_anti_example(name: &str) -> bool {
     ANTI_EXAMPLES.iter().any(|(listed, _)| *listed == name)
 }
@@ -687,7 +687,7 @@ mod tests {
 
     fn check(span: &str) -> Vec<String> {
         let tmp = workspace();
-        problems("CLAUDE.md", &format!("Uses `{span}` here.\n"), tmp.path())
+        problems("AGENTS.md", &format!("Uses `{span}` here.\n"), tmp.path())
     }
 
     #[test]
@@ -715,7 +715,7 @@ mod tests {
         let found = check("require_loader::resolve");
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
-        found[0].starts_with("CLAUDE.md:1: cites `require_loader::resolve`: no workspace crate has a module `require_loader`"),
+        found[0].starts_with("AGENTS.md:1: cites `require_loader::resolve`: no workspace crate has a module `require_loader`"),
         "{found:?}"
     );
     }
@@ -747,10 +747,10 @@ mod tests {
     }
 
     #[test]
-    fn every_module_path_and_name_cited_in_claude_md_resolves() {
+    fn every_module_path_and_name_cited_in_agents_md_resolves() {
         let root = root();
-        let text = fs::read_to_string(root.join("CLAUDE.md")).unwrap();
-        let found = problems("CLAUDE.md", &text, &root);
+        let text = fs::read_to_string(root.join("AGENTS.md")).unwrap();
+        let found = problems("AGENTS.md", &text, &root);
         assert!(
             found.is_empty(),
             "stale module citations:\n{}",
@@ -937,7 +937,7 @@ fn after() {}
             "//! The loader module.\n",
         )
         .unwrap();
-        let found = problems("CLAUDE.md", "`require::loader`\n", tmp.path());
+        let found = problems("AGENTS.md", "`require::loader`\n", tmp.path());
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
             found[0].contains("module `require` has no `loader`"),
@@ -948,7 +948,7 @@ fn after() {}
     #[test]
     fn prose_only_items_are_refused_in_the_real_tree() {
         let found = problems(
-            "CLAUDE.md",
+            "AGENTS.md",
             "`require::script` and `extension::manifest::the`\n",
             &root(),
         );
