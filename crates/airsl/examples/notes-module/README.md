@@ -15,9 +15,9 @@ gate compiles, and a change that breaks it fails the build instead of shipping a
 | `main.rs` | Installs `Notes` into the built-ins and reads back what a script added. |
 | `setup.rs` | The second example, `notes-module-setup`: writes the editor files for `myapp` into the working directory, and holds the `#[test]` that calls `airsl::luals::verify`. |
 
-`setup.rs` is declared in the crate manifest with `test = true`, so `cargo make dod` runs its test.
-It is not run by `cargo make examples`, which runs only the directory's `main.rs`, because it writes
-into the working directory.
+`setup.rs` is declared in the crate manifest with `test = true`, so `buildl test //:test-cargo`
+runs its test. It is not run by `buildl test //:examples`, which runs only the directory's
+`main.rs`, because it writes into the working directory.
 
 ## Run
 

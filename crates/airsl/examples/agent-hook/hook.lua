@@ -12,8 +12,9 @@ local here = arg[1]
 -- `payload()` reads *this process's own* stdin, and there is no seam to inject anything else
 -- through -- so read unconditionally and the example blocks forever on a terminal, waiting for a
 -- person to type JSON. Asking `isatty` first is what avoids that: a terminal means nobody piped
--- anything in, so there is nothing to read. Under `cargo make examples` stdin is not a tty but is
--- already at end of stream, and `payload()` answers an empty table rather than raising, because
+-- anything in, so there is nothing to read. Under `buildl test //:examples` stdin is not a
+-- tty but is already at end of stream, and `payload()` answers an empty table rather than
+-- raising, because
 -- no payload is not a parse failure (src/modules/hook.rs:90).
 --
 -- Both of those fall through to the bundled `payload.json`, so the terminal run and the CI run

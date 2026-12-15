@@ -5,8 +5,8 @@
 //! source path or module path cited in `AGENTS.md` or a README is a promise about where code
 //! lives, a book chapter's `{{#include}}` is a promise that a file exists, a link into the
 //! published book is a promise that a chapter keeps its name, a rockspec is a promise that it
-//! follows the workspace version, and a `cargo make` task named in prose is a promise that
-//! `Makefile.toml` declares it. Each rots the day a message is reworded or a file moves, and
+//! follows the workspace version, and a `//:name` label named in prose is a promise that
+//! `build.lua` declares it. Each rots the day a message is reworded or a file moves, and
 //! nothing in the build notices. They read the whole workspace (the repository `AGENTS.md`, the
 //! book, every crate's READMEs), so homing them in one published crate would ship workspace-wide
 //! checks inside that crate's package. As a member of its own they run under every form of
@@ -20,22 +20,22 @@
 //!
 //! - `examples`: running each example, the Rust ones of `airsl` and the Lua ones of the native
 //!   module, and requiring its README's `## Output` block to equal what it printed, and its marker
-//!   files to be named in the expected lists; and keeping the `examples` task of `Makefile.toml`
-//!   from comparing output with README text.
+//!   files to be named in the expected lists; and keeping `//:examples` from comparing output with
+//!   README text.
 //! - `citations`: requiring the source paths, module paths and book include targets that prose
 //!   cites to exist, and refusing line-number citations.
 //! - `book_links`: requiring each address into the published book that a source file, `AGENTS.md`
 //!   or a README carries to name a chapter the book lists, and its anchor to be a heading of it.
 //! - `rockspecs`: requiring the rockspec file names, the `package`, `version` and `tag` inside
 //!   them, and the published members' versions to follow the workspace version.
-//! - `tasks`: requiring every `cargo make` task that `AGENTS.md`, a README or a book chapter runs
-//!   to be declared in `Makefile.toml`, and `AGENTS.md` to run every step of `dod` and of the
-//!   steps it lists as `cargo make <step>`.
+//! - `targets`: requiring every `//:name` label that `AGENTS.md`, a README or a book chapter runs
+//!   to be declared in `build.lua`, `AGENTS.md` to run every declared target, and the prose to
+//!   name nothing of the removed cargo-make runner.
 //! - `workspace`: locating the workspace root, its crates and the documents the guards read.
 //!
 //! Non-responsibilities: the Lua transcripts of the book appendices and the compile-and-run sweep
-//! of shipped `.lua` files, which stay with `cargo make examples`; and whether the book builds,
-//! which is the `mdbook build` step of CI.
+//! of shipped `.lua` files, which stay with `//:examples`; and whether the book builds, which is
+//! the `mdbook build` step of CI.
 
 #[cfg(test)]
 mod book_links;
@@ -46,6 +46,6 @@ mod examples;
 #[cfg(test)]
 mod rockspecs;
 #[cfg(test)]
-mod tasks;
+mod targets;
 #[cfg(test)]
 mod workspace;

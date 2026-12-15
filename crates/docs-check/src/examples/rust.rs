@@ -28,14 +28,13 @@
 //!   current platform, line endings folded.
 //! - Requiring every example to have a block or an explicit `no-output` marker.
 //! - Asserting the marked examples against the expected lists.
-//! - Keeping the `examples` task of `Makefile.toml` from comparing an example's output with README
+//! - Keeping `//:examples` from comparing an example's output with README
 //!   text, which this module alone does.
 //! - Deriving the outer build's flags from the test binary's own path.
 //!
 //! Non-responsibilities: the Lua transcripts of the book appendices and compiling the shipped
-//! `.lua` files, which stay with `cargo make examples`; running an example with the invoking
-//! shell's stdin, which `cargo make examples` does and this does not; and the Lua examples of the
-//! native module, which `lua` owns.
+//! `.lua` files, which stay with `//:examples`; and the Lua examples of the native module, which
+//! `lua` owns.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -53,19 +52,20 @@ const EXPECTED_NO_OUTPUT: [&str; 0] = [];
 /// where `sh` is not present.
 const EXPECTED_UNIX_ONLY: [&str; 2] = ["denials-are-data", "env-and-proc"];
 
-/// The lines of a `Makefile.toml` that call `assert_documented`, the duckscript containment check
-/// of the `examples` task, with a target other than the book appendix.
+/// The lines of a `tools/examples.lua` that call `assert_documented`, the containment check of
+/// the `//:examples` script, with a target other than the book appendix.
 ///
 /// The gate compares each README's `## Output` block with what its example prints, exactly, here.
-/// The `examples` task used to repeat that comparison by containment, which cannot hold an example
-/// that prints nothing and so contradicted the `no-output` marker. Nothing runs that task on a
-/// fixture, so this reads its text: the appendix is the only file it may still compare.
-fn containment_outside_the_appendix(makefile: &str) -> Vec<&str> {
-    makefile
+/// The `//:examples` script used to repeat that comparison by containment, which cannot hold an
+/// example that prints nothing and so contradicted the `no-output` marker. Nothing runs that
+/// script on a fixture, so this reads its text: the appendix is the only file it may still
+/// compare.
+fn containment_outside_the_appendix(script: &str) -> Vec<&str> {
+    script
         .lines()
         .map(str::trim)
-        .filter(|line| !line.starts_with('#') && !line.starts_with("function "))
-        .filter(|line| line.contains("assert_documented") && !line.contains("${appendix}"))
+        .filter(|line| !line.starts_with("--") && !line.starts_with("local function "))
+        .filter(|line| line.contains("assert_documented(") && !line.contains(", appendix)"))
         .collect()
 }
 
@@ -320,27 +320,27 @@ mod tests {
     }
 
     #[test]
-    fn a_containment_check_of_anything_but_the_appendix_is_found_in_a_makefile() {
-        let makefile = "# assert_documented in a comment\nfunction assert_documented\n    return 1\nend\n\
-            documented = assert_documented \"a\" ${ran.stdout} ${appendix}\n\
-            documented = assert_documented ${name} ${ran.stdout} ${dir}/README.md\n";
+    fn a_containment_check_of_anything_but_the_appendix_is_found_in_a_script() {
+        let script = "-- assert_documented in a comment\nlocal function assert_documented(what)\nend\n\
+            if not assert_documented(\"a\", out, appendix) then\n\
+            if not assert_documented(name, out, readme) then\n";
         assert_eq!(
-            containment_outside_the_appendix(makefile),
-            ["documented = assert_documented ${name} ${ran.stdout} ${dir}/README.md"]
+            containment_outside_the_appendix(script),
+            ["if not assert_documented(name, out, readme) then"]
         );
     }
 
     #[test]
-    fn the_examples_task_compares_only_the_appendix_with_containment() {
-        let makefile = fs::read_to_string(root().join("Makefile.toml")).unwrap();
+    fn the_examples_script_compares_only_the_appendix_with_containment() {
+        let script = fs::read_to_string(root().join("tools/examples.lua")).unwrap();
         assert!(
-            makefile.contains("= assert_documented "),
-            "Makefile.toml no longer calls assert_documented, so this guard reads nothing"
+            script.contains("assert_documented("),
+            "tools/examples.lua no longer calls assert_documented, so this guard reads nothing"
         );
         assert_eq!(
-            containment_outside_the_appendix(&makefile),
+            containment_outside_the_appendix(&script),
             Vec::<&str>::new(),
-            "the examples task compares output with something other than the appendix; the gate's docs-check test owns README output blocks"
+            "the examples script compares output with something other than the appendix; the gate's docs-check test owns README output blocks"
         );
     }
 }

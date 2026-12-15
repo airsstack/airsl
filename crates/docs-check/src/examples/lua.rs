@@ -1,8 +1,9 @@
 //! The Lua examples of the native module against their READMEs.
 //!
 //! Its own module because these examples are run by a different mechanism from the Rust ones: not
-//! through cargo, but by an interpreter that loads the module `cargo make native-load` built into
-//! `target/native/<abi>/`. They live in `crates/airsl-lua/examples/<group>/<name>/main.lua`, and the
+//! through cargo, but by an interpreter that loads the module
+//! `buildl build //:native-lua54 //:native-luajit` built into `target/native/<abi>/`. They live in
+//! `crates/airsl-lua/examples/<group>/<name>/main.lua`, and the
 //! group says which interpreters run an example, because a Lua 5.4 module does not load into
 //! `LuaJIT` and the reverse:
 //!
@@ -12,8 +13,8 @@
 //! - `luajit`: `LuaJIT` only, for what Lua 5.4 does differently.
 //! - `neovim`: Neovim's own `LuaJIT`, run with `nvim -l`.
 //!
-//! The first three run in the gate. Neovim does not: a developer running `cargo make dod` needs no
-//! editor, so its test is ignored, and `cargo make nvim-examples` runs it by name with the
+//! The first three run in the gate. Neovim does not: a developer running the gate needs no
+//! editor, so its test is ignored, and `buildl test //:nvim-examples` runs it by name with the
 //! module built first.
 //!
 //! Interpreters come from `AIRSL_LUA54` and `AIRSL_LUAJIT`, with the defaults `native-load` uses,
@@ -158,7 +159,7 @@ fn cpath(native: &Path) -> Result<String, String> {
     Ok(format!("{dir}/?.so;{dir}/?.dll;;"))
 }
 
-/// The directory `cargo make native-load` copies the module for `runtime` into.
+/// The directory the test scripts stage the module for `runtime` into.
 fn native_dir(root: &Path, runtime: Runtime) -> PathBuf {
     root.join("target").join("native").join(runtime.abi())
 }
@@ -170,7 +171,7 @@ fn missing_module(native: &Path) -> Option<String> {
         .any(|name| native.join(name).is_file());
     (!built).then(|| {
         format!(
-            "the built module is not in {}; run `cargo make native-load` to build it",
+            "the built module is not in {}; run `buildl build //:native-lua54 //:native-luajit` to build it",
             native.display()
         )
     })
@@ -575,10 +576,13 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_built_module_names_the_task_that_builds_it() {
+    fn a_missing_built_module_names_the_targets_that_build_it() {
         let tmp = tempfile::tempdir().unwrap();
         let why = missing_module(tmp.path()).unwrap();
-        assert!(why.contains("cargo make native-load"), "{why}");
+        assert!(
+            why.contains("buildl build //:native-lua54 //:native-luajit"),
+            "{why}"
+        );
         assert!(why.contains(&tmp.path().display().to_string()), "{why}");
 
         touch(&tmp.path().join("airsstack.so"));
@@ -699,7 +703,7 @@ mod tests {
             "{:?}",
             report.unrunnable
         );
-        assert!(report.unrunnable[0].contains("cargo make native-load"));
+        assert!(report.unrunnable[0].contains("buildl build //:native-lua54 //:native-luajit"));
     }
 
     #[test]
@@ -793,22 +797,20 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs Neovim; run by `cargo make nvim-examples`"]
+    #[ignore = "needs Neovim; run by `buildl test //:nvim-examples`"]
     fn every_neovim_example_readme_output_block_equals_what_it_prints() {
         assert_groups_run_and_match(&[Group::Neovim]);
     }
 
-    /// The test path `Makefile.toml`'s `nvim-examples` task selects: the argument after `--exact`
-    /// on its `cargo test` line.
-    fn nvim_task_test(makefile: &str) -> Option<String> {
-        let task = makefile.split("[tasks.nvim-examples]").nth(1)?;
-        let task = task.split("\n[tasks.").next()?;
-        let line = task
+    /// The test path `tools/nvim-examples.lua` selects: the string after `"--exact"` in its
+    /// `cargo test` argument list. Full-line comments are skipped; anything else is read literally.
+    fn nvim_script_test(script: &str) -> Option<String> {
+        let code: Vec<&str> = script
             .lines()
-            .find(|line| line.contains("exec ") && line.contains("cargo test"))?;
-        let mut words = line.split_whitespace();
-        words.find(|&word| word == "--exact")?;
-        words.next().map(str::to_owned)
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect();
+        let after = code.join("\n").split("\"--exact\"").nth(1)?.to_owned();
+        after.split('"').nth(1).map(str::to_owned)
     }
 
     /// Whether `source` has a `#[test]` function `name` marked `#[ignore]`.
@@ -828,17 +830,12 @@ mod tests {
     }
 
     #[test]
-    fn the_nvim_task_path_is_the_argument_after_exact() {
-        let makefile = "[tasks.other]\nexec cargo test -- --exact other::x\n\n\
-            [tasks.nvim-examples]\ndescription = \"x\"\nscript = '''\n\
-            exec --fail-on-error cargo make native-load\n\
-            out = exec cargo test --lib -- --ignored --exact a::b::the_test\n'''\n\n\
-            [tasks.next]\nexec cargo test -- --exact next::y\n";
-        assert_eq!(nvim_task_test(makefile).as_deref(), Some("a::b::the_test"));
-        assert_eq!(
-            nvim_task_test("[tasks.nvim-examples]\nexec cargo test -- t"),
-            None
-        );
+    fn the_nvim_script_path_is_the_string_after_exact() {
+        let script = "-- a comment naming \"--exact\" \"commented\" selects nothing\n\
+            local r = proc.run({ \"cargo\", \"test\", \"--lib\", \"--\", \"--ignored\", \"--exact\",\n\
+            \x20   \"a::b::the_test\" })\n";
+        assert_eq!(nvim_script_test(script).as_deref(), Some("a::b::the_test"));
+        assert_eq!(nvim_script_test("-- no exact here\n"), None);
     }
 
     #[test]
@@ -852,25 +849,25 @@ mod tests {
     }
 
     #[test]
-    fn the_nvim_examples_task_names_the_ignored_test_it_exists_to_run() {
-        let makefile = fs::read_to_string(root().join("Makefile.toml")).unwrap();
-        let path = nvim_task_test(&makefile);
+    fn the_nvim_examples_script_names_the_ignored_test_it_exists_to_run() {
+        let script = fs::read_to_string(root().join("tools/nvim-examples.lua")).unwrap();
+        let path = nvim_script_test(&script);
         assert!(
             path.is_some(),
-            "the `nvim-examples` task of Makefile.toml selects no test with `--exact`"
+            "`tools/nvim-examples.lua` selects no test with `--exact`"
         );
         let path = path.unwrap();
         let name = path.strip_prefix("examples::lua::tests::");
         assert!(
             name.is_some(),
-            "`{path}`, the test `nvim-examples` runs, is not a test of examples::lua::tests"
+            "`{path}`, the test `//:nvim-examples` runs, is not a test of examples::lua::tests"
         );
         let name = name.unwrap();
         let source =
             fs::read_to_string(root().join("crates/docs-check/src/examples/lua.rs")).unwrap();
         assert!(
             has_ignored_test(&source, name),
-            "`{name}`, the test `nvim-examples` runs, is not an #[ignore] test of lua.rs; a rename would make the task run nothing"
+            "`{name}`, the test `//:nvim-examples` runs, is not an #[ignore] test of lua.rs; a rename would make the target run nothing"
         );
     }
 }

@@ -31,3 +31,7 @@ book/book/
 # Claude Code scheduled-task lock (per-session runtime mutex). Ephemeral, machine-local.
 .claude/scheduled_tasks.lock
 .airsstack/
+
+# buildl: action outputs and the local store
+/out/
+/.buildl/

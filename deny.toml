@@ -1,7 +1,7 @@
 #
 # cargo-deny policy for the airsl workspace.
 #
-#   cargo make deny        # all four checks
+#   cargo deny check       # all four checks
 #   cargo deny check bans  # one of them
 #
 # Four independent checks: security advisories, license acceptability, dependency

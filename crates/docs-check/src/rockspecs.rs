@@ -18,7 +18,7 @@
 //! - Requiring the `package`, `version` and `tag` lines of each current rockspec to agree with its
 //!   file name and the release tag `airsl-cli-v<version>`.
 //!
-//! Non-responsibilities: whether a rockspec builds, which is `cargo make rocks` and the rock
+//! Non-responsibilities: whether a rockspec builds, which is `//:rocks` and the rock
 //! workflow; and the keys of a member manifest other than `version`, which cargo checks.
 
 use std::fs;

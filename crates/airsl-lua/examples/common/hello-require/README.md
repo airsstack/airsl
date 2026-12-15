@@ -28,11 +28,11 @@ luajit main.lua
 From a checkout, build the module once and put it on the interpreter's search path:
 
 ```bash
-cargo make native-load
-LUA_CPATH="$PWD/target/native/lua54/?.so;;" lua5.4 crates/airsl-lua/examples/common/hello-require/main.lua
+buildl build //:native-lua54 //:native-luajit
+LUA_CPATH="$PWD/out/native/lua54/?.so;;" lua5.4 crates/airsl-lua/examples/common/hello-require/main.lua
 ```
 
-For LuaJIT, use `target/native/luajit` and `luajit` in place of those two.
+For LuaJIT, use `out/native/luajit` and `luajit` in place of those two.
 
 ## Output
 
