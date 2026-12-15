@@ -13,10 +13,10 @@ cargo run -p airsl --example hello-eval
 Run all of them, and compile every shipped `.lua`:
 
 ```bash
-cargo make examples
+buildl test //:examples
 ```
 
-The gate, `cargo make dod`, is what keeps the `## Output` blocks true: its tests include the
+The gate is what keeps the `## Output` blocks true: its tests include the
 `docs-check` crate, which runs each example and fails unless the block of its README is exactly what
 the example printed. An example that prints a different path on Windows adds a `### Windows`
 sub-heading inside `## Output`, and on Windows the first block under it is the one compared. Every
@@ -24,9 +24,9 @@ example needs an `## Output` block, or a `no-output` marker file holding the rea
 the `EXPECTED_NO_OUTPUT` list of `crates/docs-check/src/examples/rust.rs`. The same crate fails if a README or `AGENTS.md` cites a `.rs` source path that does not exist, or cites
 one with a line number.
 
-`cargo make examples` is not part of the gate. CI runs it as a separate step, and it covers what the
-gate does not: it runs each example with the stdin of the invoking shell, checks the book appendix's
-transcripts, and compiles and tests every shipped `.lua`.
+`buildl test //:examples` is not part of the gate. CI runs it as a separate step, and it covers
+what the gate does not: it runs each example end to end, checks the book appendix's transcripts,
+and compiles and tests every shipped `.lua`.
 
 The examples of the native module, for the Lua you already have rather than for `airsl`, are in
 [`crates/airsl-lua/examples`](../../airsl-lua/examples/).
@@ -100,12 +100,10 @@ The examples of the native module, for the Lua you already have rather than for 
   fails on a machine without it — and that reasoning is why [`env-and-proc`](env-and-proc/) and
   [`denials-are-data`](denials-are-data/) do not run on Windows: `sh` is the program not present
   there, and nothing replaces them. Each carries a `unix-only` marker file in its own directory, its
-  text stating the reason. `cargo make examples` still discovers every directory by glob and reports
-  what it skipped, rather than the marked directory silently vanishing from the log (the `examples`
-  task in `Makefile.toml`) — a newly added example with no marker runs on Windows and fails loudly
-  there, which is the property the glob exists to protect.
-- **A shipped `*_test.lua` runs under `confined`, with no fs, env or exec grant.** `cargo make
-  examples` finishes by running `airsl test` over this whole tree, and that command's default policy is
+  text stating the reason. `buildl test //:examples` still discovers every directory by glob rather
+  than a hand-kept list, so an added example runs without being registered anywhere.
+- **A shipped `*_test.lua` runs under `confined`, with no fs, env or exec grant.** `buildl test
+  //:examples` finishes by running `airsl test` over this whole tree, and that command's default policy is
   confined, which holds host access (stdin, stdout, stderr, the clock, the working directory,
   `require` and time zones) but no filesystem, environment or exec grant. Discovery is by directory
   rather than a list, for the reason the run above is: a test file no command picks up is worse than

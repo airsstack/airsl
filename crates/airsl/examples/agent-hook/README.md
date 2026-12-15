@@ -54,8 +54,8 @@ end
 Three invocations, one result:
 
 - **On a terminal**, stdin is a tty, so the script never reads it and never blocks.
-- **Under CI**, where `cargo make examples` runs every example with inherited stdin, stdin is not a
-  tty but is already at end of stream — so `hook.payload()` returns an empty table rather than
+- **Under CI**, where `buildl test //:examples` runs every action with stdin at end of stream,
+  stdin is not a tty but reads EOF — so `hook.payload()` returns an empty table rather than
   raising.
 - Both fall through to the bundled `payload.json`, so **the output is byte-identical in both**,
   which is what lets this example have a real, reproducible `## Output` block at all.

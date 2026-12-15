@@ -24,7 +24,7 @@ fn main() -> Result<(), airsl::Error> {
     let engine = Engine::builder().policy(Policy::confined()).build()?;
 
     // `CARGO_MANIFEST_DIR` rather than a relative path, so the example runs the same from the
-    // workspace root, from the crate directory, or from a `cargo make` task.
+    // workspace root, from the crate directory, or from a buildl action.
     let script = Script::from_file(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/values-and-json/encode.lua"),
     )?

@@ -21,8 +21,8 @@ luajit main.lua
 From a checkout, build the module once and put it on the interpreter's search path:
 
 ```bash
-cargo make native-load
-LUA_CPATH="$PWD/target/native/luajit/?.so;;" luajit crates/airsl-lua/examples/luajit/numbers-and-json/main.lua
+buildl build //:native-luajit
+LUA_CPATH="$PWD/out/native/luajit/?.so;;" luajit crates/airsl-lua/examples/luajit/numbers-and-json/main.lua
 ```
 
 ## Output

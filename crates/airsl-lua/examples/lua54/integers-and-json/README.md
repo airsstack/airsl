@@ -22,8 +22,8 @@ lua5.4 main.lua
 From a checkout, build the module once and put it on the interpreter's search path:
 
 ```bash
-cargo make native-load
-LUA_CPATH="$PWD/target/native/lua54/?.so;;" lua5.4 crates/airsl-lua/examples/lua54/integers-and-json/main.lua
+buildl build //:native-lua54
+LUA_CPATH="$PWD/out/native/lua54/?.so;;" lua5.4 crates/airsl-lua/examples/lua54/integers-and-json/main.lua
 ```
 
 ## Output

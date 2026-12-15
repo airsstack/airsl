@@ -29,15 +29,16 @@ jobs:
     # from C. A platform-specific break in that build — or in the host modules that
     # touch paths, processes and time — is invisible on a single runner.
     #
-    # Windows is `x86_64-pc-windows-msvc` only. The GNU target is not gated here: it
-    # links a different C runtime under the vendored Lua build, and supporting a second
-    # Windows ABI is a promise the crate does not make.
+    # Linux and macOS only: buildl has no Windows runner. The Windows-only checks are
+    # verified by hand there, where `cargo test` still runs.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Cold sandboxes compile the dependencies in every action; the gate is minutes longer
+    # than a warm `target/` build was.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
 
@@ -56,24 +57,17 @@ jobs:
         with:
           shared-key: gate-${{ matrix.os }}
 
-      - name: Install cargo-make
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-make
+      # The `.buildl-version` release, installed the way buildl's own README installs
+      # it, so CI runs exactly what the checkout was written against. `~/.local/bin`
+      # is not on PATH in a fresh shell, so it is added for the steps after this one.
+      - name: Install buildl
+        run: |
+          curl -LsSf https://airsstack.github.io/buildl/install.sh | BUILDL_VERSION="$(cat .buildl-version)" sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      # Windows requires elevated rights to create symlinks unless Developer Mode
-      # is on; the sandbox tests create them, so this makes the leg match what
-      # unix runners get for free.
-      #
-      # This writes a machine-wide HKLM key that drops the developer-license
-      # requirement for symlink creation and app sideloading. That is acceptable
-      # only because a GitHub-hosted runner is ephemeral and discarded after the
-      # job. Do not copy this step onto a self-hosted runner or a developer
-      # machine, where it persists and permanently lowers a system-wide boundary;
-      # there, turn on Settings -> For developers -> Developer Mode instead.
-      - name: Enable Developer Mode
-        if: runner.os == 'Windows'
-        run: reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1
+      # From this checkout, so the Lua steps run under the airsl this commit builds.
+      - name: Install airsl
+        run: cargo install --path crates/airsl-cli --locked --force
 
       # The gate loads the native module into real Lua 5.4 and LuaJIT interpreters,
       # and no runner image ships Lua, so each OS installs both before the gate runs.
@@ -98,52 +92,34 @@ jobs:
           brew install lua@5.4 luajit
           echo "AIRSL_LUA54=$(brew --prefix lua@5.4)/bin/lua5.4" >> "$GITHUB_ENV"
 
-      # The module links against an MSVC-built lua54.dll / lua51.dll and their import
-      # libraries, which no Windows package provides, so both interpreters are built
-      # from source with MSVC. msvc-lua.cmd holds the build so that any job needing
-      # these interpreters builds the same ones, and the build needs the MSVC
-      # environment this action sets up for the steps after it. The pin is the commit
-      # the build was proven with.
-      - name: Enter the MSVC developer environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
-        with:
-          arch: x64
+      # The same commands a developer runs locally. The test list is the gate: bare
+      # `buildl test` would also run the LuaRocks, Neovim and per-crate steps, so the
+      # ten gate targets are named; keep in step with the Commands block in AGENTS.md.
+      - name: Fetch the rust plugin
+        run: buildl plugins fetch
 
-      - name: Build Lua 5.4 and LuaJIT (Windows)
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: call crates\airsl-lua\ci\msvc-lua.cmd
+      - name: buildl build
+        run: buildl build //:airsl //:native-lua54 //:native-luajit
 
-      # Absolute paths: the build installs outside the PATH, and the gate must find
-      # these exact interpreters.
-      - name: Point the gate at the Windows interpreters
-        if: runner.os == 'Windows'
-        shell: bash
+      - name: The gate
         run: |
-          echo 'AIRSL_LUA54=C:\lua54\bin\lua.exe' >> "$GITHUB_ENV"
-          echo 'AIRSL_LUAJIT=C:\luajit\bin\luajit.exe' >> "$GITHUB_ENV"
+          buildl test --stop \
+            //:fmt-check //:clippy-workspace //:clippy-lua54 //:clippy-luajit \
+            //:doc-workspace //:doc-lua54 //:doc-luajit \
+            //:test-cargo //:test-doc //:native-refusals
 
-      # One command, the same one a developer runs locally: fmt-check, clippy,
-      # rustdoc, tests, doctests — each with warnings as errors.
-      - name: cargo make dod
-        run: cargo make dod
-
-      # A step in this job rather than a job of its own — unlike `deny`, which
-      # compiles nothing and is free to isolate. The examples link the whole
-      # workspace, so running them where the target dir is already warm costs
-      # seconds instead of a second full build.
+      # A step in this job rather than a job of its own: it needs the same interpreters
+      # and plugin as the gate, so it runs where they are already installed.
       #
       # The gate above only compiles the examples. This runs them, which is
       # what makes them a check on the runtime rather than on the type checker.
-      - name: cargo make examples
-        run: cargo make examples
+      - name: buildl test //:examples
+        run: buildl test //:examples
 
-      # The one example `cargo make dod` cannot run, because it needs Neovim and a developer
-      # running the gate has none. It is a step in this job for the reason `cargo make examples`
-      # is: the target dir is already warm, `nvim-examples` runs the test with the same cargo
-      # selection as `dod`'s test step, so it reuses that `docs-check` build, and it rebuilds
-      # the module through `native-load`. Linux and macOS only; the Windows leg does not run it.
+      # The one example the gate cannot run, because it needs Neovim and a developer
+      # running the gate has none. It is a step in this job for the reason `//:examples`
+      # is. `//:nvim-examples` runs the test with the same cargo selection as
+      # `//:test-cargo`, and it rebuilds the module through its native deps.
       #
       # `nvim -l` needs Neovim 0.9 or newer. apt's `neovim` follows the Ubuntu release of the
       # runner image and is not guaranteed to reach that, so Ubuntu takes the official release
@@ -162,14 +138,13 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install neovim
 
-      - name: cargo make nvim-examples
-        if: runner.os != 'Windows'
-        run: cargo make nvim-examples
+      - name: buildl test //:nvim-examples
+        run: buildl test //:nvim-examples
 
   rocks:
     name: Rocks (${{ matrix.os }})
-    # `cargo make rocks` is outside the gate because it needs luarocks and the network, so
-    # nothing else runs it. This is the only place a break in the task itself shows before a
+    # `//:rocks` is outside the gate because it needs luarocks and the network, so
+    # nothing else runs it. This is the only place a break in the script itself shows before a
     # release. build-rocks.yml builds the same rockspecs with direct `luarocks` calls, on every
     # pull request as well as at release time, so a break in a rockspec shows there too.
     #
@@ -194,10 +169,15 @@ jobs:
         with:
           shared-key: rocks-${{ matrix.os }}
 
-      - name: Install cargo-make
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-make
+      # The `.buildl-version` release; `~/.local/bin` is added for the steps after it.
+      - name: Install buildl
+        run: |
+          curl -LsSf https://airsstack.github.io/buildl/install.sh | BUILDL_VERSION="$(cat .buildl-version)" sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # From this checkout, so `//:rocks` runs under the airsl this commit builds.
+      - name: Install airsl
+        run: cargo install --path crates/airsl-cli --locked --force
 
       # The interpreters the dod job installs, plus luarocks and the Lua development
       # packages, so luarocks finds a complete installation of each. apt and Homebrew follow
@@ -236,8 +216,11 @@ jobs:
             echo "AIRSL_LUAJIT_DIR=$(brew --prefix luajit)"
           } >> "$GITHUB_ENV"
 
-      - name: cargo make rocks
-        run: cargo make rocks
+      - name: Fetch the rust plugin
+        run: buildl plugins fetch
+
+      - name: buildl test //:rocks
+        run: buildl test //:rocks
 
   deny:
     name: Supply chain
@@ -276,7 +259,7 @@ jobs:
       - uses: actions/checkout@v6
 
       # Pinned to the version the book is written against; keep in step with
-      # pages.yml and min_version in Makefile.toml.
+      # pages.yml.
       - name: Install mdBook
         uses: taiki-e/install-action@v2
         with:

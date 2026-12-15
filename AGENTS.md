@@ -16,62 +16,71 @@ Lua 5.4 from C source and links it statically — no system Lua, no `pkg-config`
 that is whatever `cc` the platform provides; on `x86_64-pc-windows-msvc` it is MSVC Build Tools,
 preinstalled on `windows-latest`.
 
-Running the gate needs more than that: `cargo make dod` loads the native module into a real Lua 5.4
-and a real LuaJIT, so it needs `lua5.4` and `luajit` on `PATH`, or `AIRSL_LUA54` and `AIRSL_LUAJIT`
-naming the interpreters. A missing one fails the gate; it never skips.
+Running the gate needs more than that: [buildl](https://github.com/airsstack/buildl) and `airsl`
+on `PATH` — the `.buildl-version` release of buildl, and `airsl` from this checkout — and the gate
+loads the native module into a real Lua 5.4 and a real LuaJIT, so it needs `lua5.4` and `luajit` on
+`PATH`, or `AIRSL_LUA54` and `AIRSL_LUAJIT` naming the interpreters. A missing one fails the gate;
+it never skips. The build runs on Linux and macOS only; the Windows-only checks (the `### Windows`
+output blocks, the `unix-only` markers) are verified by hand on Windows, where `cargo test` still
+runs.
 
 ## Commands
 
-The gate is [cargo-make](https://github.com/sagiegurari/cargo-make)
-(`cargo install --locked cargo-make`). CI runs the same command a developer runs.
+The gate is [buildl](https://github.com/airsstack/buildl): `build.lua` declares the targets,
+`tools/*.lua` holds the steps that need more than one command, and `buildl.toml` holds the ceiling
+under which every action runs. CI runs the same commands a developer runs. The first run fetches
+the one plugin: `buildl plugins fetch`.
 
 ```bash
-cargo make dod          # the gate: fmt-check, clippy, rustdoc, tests, doctests — all warnings-as-errors
-cargo make dod-crate airsl   # the same five steps scoped to one crate, while iterating
-cargo make fmt-check    # the formatting step alone: fails on a diff, rewrites nothing
-cargo make rocks        # build, pack and load both LuaRocks packages (not part of dod, by design)
-cargo make nvim-examples  # the Neovim example of the native module (needs nvim, plus lua5.4 and luajit through native-load; not part of dod)
-cargo make fmt          # the only task that rewrites the tree
-cargo make clippy-fix   # apply machine-applicable clippy suggestions
-cargo make deny         # advisories, licenses, duplicates, sources (not part of dod, by design)
-cargo make install      # install the airsl binary from this checkout
-cargo make --list-all-steps
+buildl build //:airsl //:native-lua54 //:native-luajit   # the shipped binary and both native libraries
+buildl test --stop //:fmt-check //:clippy-workspace //:clippy-lua54 //:clippy-luajit //:doc-workspace //:doc-lua54 //:doc-luajit //:test-cargo //:test-doc //:native-refusals
+        # the gate: fmt, clippy, rustdoc, tests, doctests — all warnings-as-errors
+buildl test //:examples         # every Rust example end to end, the appendix transcripts, the shipped .lua sweep (not part of the gate, by design)
+buildl test //:nvim-examples    # the Neovim example (needs nvim 0.9+, plus the gate's interpreters; not part of the gate)
+buildl test //:rocks            # build, pack and load both LuaRocks packages (not part of the gate, by design)
+airsl run --policy trusted tools/dod-crate.lua airsl   # the same five steps scoped to one crate, while iterating
+buildl plan //:test-cargo       # what a build would run, and why, without running it
+cargo fmt --all                 # the only command that rewrites the tree
+cargo clippy --fix --allow-dirty  # apply machine-applicable clippy suggestions, then repeat per ABI below
+cargo deny check                # advisories, licenses, duplicates, sources (not part of the gate, by design)
+cargo install --path crates/airsl-cli --locked --force   # install the airsl binary from this checkout
 ```
 
-Anything short of `cargo make dod` is iteration, not a green result. `-D warnings` in the clippy
-step promotes plain rustc warnings too, which is why there is no separate `cargo build` step, and
-doctests need their own run because `--all-targets` excludes them.
+Anything short of the two gate commands is iteration, not a green result. `-D warnings` in the clippy
+targets promotes plain rustc warnings too, which is why there is no plain `cargo build` target, and
+doctests need their own run because `--all-targets` excludes them. `--stop` starts nothing new after
+the first failure. Bare `buildl test` runs everything, including the LuaRocks and Neovim steps, so the
+gate lists its ten targets; keep that list and the CI step in step with each other.
 
 The `guideline-rust` pack ships generic `cargo` gate commands; they do not apply here.
-`cargo make dod` above is the gate, for the reasons this section gives (the `airsl-lua`
-build split, `native-load`, `docs-check`).
+The two commands above are the gate, for the reasons this section gives (the `airsl-lua`
+build split, the native libraries, `docs-check`).
 
-The five steps keep their names, but a step can run more than one command, because the native
+The five steps keep their names, but clippy and rustdoc are three targets each, because the native
 module is a `cdylib` built against the interpreter's Lua (`mlua`'s `module` feature, which excludes
-`vendored` and `send`) and cannot share a Cargo build with the rest. So `cargo make clippy` and
-`cargo make doc` run the workspace without `airsl-lua`, then `airsl-lua` once with
-`--features lua54` and once with `--features luajit`. The `cargo make test` step runs
-`cargo make native-load`, then `cargo make test-cargo` (the workspace without `airsl-lua`, plus a
-bare `cargo test --all-targets --no-run` that proves `default-members` still leaves it out), then
-`cargo make native-refusals`. `native-load` builds the module per
-ABI, copies it to `target/native/<abi>/`, and runs `crates/airsl-lua/lua/check.lua` under the real
-interpreter, which is the module's test because a module-mode build cannot link a Rust test. It
-runs first because `docs-check` runs the Lua examples against those copies.
-`native-refusals` makes `native-load` and `check.lua` refuse a missing or mismatched interpreter and
+`vendored` and `send`) and cannot share a Cargo build with the rest. So the workspace is linted and
+documented without `airsl-lua`, then `airsl-lua` once with `--features lua54` and once with
+`--features luajit`. `//:test-cargo` runs the workspace without `airsl-lua`, plus a bare
+`cargo test --all-targets --no-run` that proves `default-members` still leaves it out.
+`//:native-lua54` and `//:native-luajit` build the module per ABI and run
+`crates/airsl-lua/lua/check.lua` under the real interpreter, which is the module's test because a
+module-mode build cannot link a Rust test. The libraries are `//:test-cargo`'s `deps`, staged where
+the test expects them, because `docs-check` runs the Lua examples against those copies.
+`//:native-refusals` makes the loader and `check.lua` refuse a missing or mismatched interpreter and
 requires both a non-zero exit and the message, so a refusal that turned into a pass cannot leave
-`dod` green. Doctests (`cargo make test-doc`) skip `airsl-lua` too, since rustdoc cannot test a
+the gate green. Doctests (`//:test-doc`) skip `airsl-lua` too, since rustdoc cannot test a
 `cdylib`.
 
-`cargo make rocks` is outside `dod`: it needs the network and luarocks. It reads `AIRSL_LUAROCKS`
+`//:rocks` is outside the gate: it needs the network and luarocks. It reads `AIRSL_LUAROCKS`
 for luarocks and `AIRSL_LUA54` and `AIRSL_LUAJIT` for the interpreters, and `AIRSL_LUA54_DIR` and
 `AIRSL_LUAJIT_DIR` when luarocks cannot find an interpreter by itself.
 
-CI's rust-cache restores `target/` with every directory but none of the files outside cargo's own
-build profiles, so a task that keeps state under `target/` starts from an empty directory rather
-than trust what it finds there. That is why `cargo make rocks` removes `target/rocks` first. A
-change to such a task, or to a CI cache step, is tested on a second, warm run too, not only from a
-clean `target/`: simulate the restored cache with `find target/<dir> -type f -delete`, then run
-the task again.
+Every buildl action runs in a fresh sandbox with only its declared inputs, so each cargo action
+compiles the dependencies again; plain `cargo` keeps its own `target/` and is faster for an edit
+loop on one crate. CI caches the cargo registry and rebuilds every action cold from there: no
+stale verdict can survive a toolchain or interpreter bump. A change to a `tools/*.lua` script, or
+to a CI cache step, is tested on a second, warm run too, not only from a clean tree: run the same
+command again locally and require the cached verdicts.
 
 Because `airsl-lua` cannot share a build, a `--workspace` command, an editor's check included, must
 add `--exclude airsl-lua`. Bare `cargo build`, `test` and `check` already work, through
@@ -85,15 +94,16 @@ checks these seven things and nothing else:
   sub-heading inside `## Output` is what Windows must print instead. An example with no block
   must carry a `no-output` marker file holding the reason, and be named in `EXPECTED_NO_OUTPUT` in
   `crates/docs-check/src/examples/rust.rs`; an example with a `unix-only` marker file must be named
-  in `EXPECTED_UNIX_ONLY` there. The `examples` task of `Makefile.toml` may compare output with the
+  in `EXPECTED_UNIX_ONLY` there. `//:examples` may compare output with the
   book appendix only, never with an example's README, which this check owns. The Lua examples of
   the native module (`crates/airsl-lua/examples/{common,lua54,luajit,neovim}/<name>/main.lua`) are
   held to the same blocks: `common` runs under Lua 5.4 and LuaJIT and both must print the one
   block, `lua54` and `luajit` under their own, with the module from `target/native/<abi>/` put
   on `LUA_CPATH` and the interpreters from `AIRSL_LUA54` and `AIRSL_LUAJIT`. A missing
-  interpreter or an unbuilt module fails and never skips, which is why `native-load` runs first.
-  The `neovim` group is compared by a test that is `#[ignore]`d, so that `dod` needs no editor;
-  `cargo make nvim-examples` runs it with `AIRSL_NVIM` (default `nvim`), and CI runs that on Linux
+  interpreter or an unbuilt module fails and never skips, which is why the native libraries are
+  `//:test-cargo`'s `deps`.
+  The `neovim` group is compared by a test that is `#[ignore]`d, so that the gate needs no editor;
+  `buildl test //:nvim-examples` runs it with `AIRSL_NVIM` (default `nvim`), and CI runs that on Linux
   and macOS.
 - Every `.rs` path in a code span of `AGENTS.md` or a README exists, and none carries a line-number
   suffix (cite the symbol in prose instead). A path resolves against the citing document's own
@@ -124,19 +134,21 @@ checks these seven things and nothing else:
   headings, derived as `mdbook` derives it. The site root and `index.html` resolve, and an anchor
   on them is checked against the first chapter listed; the generated `print.html` and `404.html`
   resolve; any other address must name a file of `install/`.
-- Every `cargo make` command written in a fenced code block or an inline code span of `AGENTS.md`,
+- Every target label written in a fenced code block or an inline code span of `AGENTS.md`,
   every `README.md` (the root one and each under `crates/`, the examples' included) or a chapter in
-  `book/src/` names a task that `Makefile.toml` declares. The task is the first word after `make`
-  that is not a flag; `-t` and `--task` name it, a flag that takes a value (`--profile ci`) is
-  skipped with its value, and `--list-all-steps` or `--help` names none. What follows the task is
-  ignored, and an indented code block is not read. And every task that `dod` lists in its
-  `dependencies`, and every task one of those lists in its own, is written as `cargo make <step>`
-  in a code block or code span of this file: the bare name would also be satisfied by the CLI's
-  `test` subcommand or `cargo test`.
+  `book/src/` names a target that `build.lua` declares: a `//:` label followed by the target's
+  name. A label glued to a word, a slash or a colon is not a label, and what follows the label is
+  ignored, and an indented code block is not read.
+  And every target that `build.lua` declares is run in its `//:` label form in a code block or code
+  span of this file: the bare `:name` would also be satisfied by prose that merely mentions the
+  word. No
+  spelling of the removed runner may appear in those documents, in code or in plain text;
+  `crates/docs-check/src/targets.rs` lists the spellings.
 
 It does not check that a cited symbol is in the cited file, that the book's prose is true, or
-anything else written in backticks. `cargo make dod-crate docs-check` runs it alone, and needs
-`lua5.4` and `luajit` as `dod` does, because it runs `cargo make native-load` first.
+anything else written in backticks. `airsl run --policy trusted tools/dod-crate.lua docs-check`
+runs it alone, and needs `lua5.4` and `luajit` as the gate does, because it builds the native
+libraries first.
 
 Single test / narrower runs:
 
@@ -229,7 +241,7 @@ Key seams:
 `crates/docs-check` sits outside all of this. It has no runtime code and nothing depends on it; it
 is a workspace member of its own, never published and never in a release archive, because its
 checks read the whole repository (this file, every README, the book, the examples) and so belong
-to no one crate. The tests step runs it with everything else.
+to no one crate. `//:test-cargo` runs it with everything else.
 
 ## Conventions
 
@@ -263,14 +275,14 @@ Workspace lints: `unsafe_code = forbid`, `clippy::pedantic` + `nursery` warn, `u
   are sentences describing the behaviour — `confined_restricts_the_surface_and_imposes_both_ceilings`,
   not `test_confined`.
 - Comments explain *why*, at the level of the decision, not what the line does. The existing
-  comments in `Cargo.toml`, `Makefile.toml` and `.github/workflows/ci.yml` are the standard.
+  comments in `Cargo.toml`, `build.lua`, `tools/*.lua` and `.github/workflows/ci.yml` are the standard.
 
 ### Documentation
 
 User documentation is **The airsl Book**, an mdBook in `book/` published to
 <https://airsstack.github.io/airsl/> by `.github/workflows/pages.yml`, alongside the `install/`
-scripts. `cargo make book` serves it locally; `book/book/` is build output and is ignored. Reference
-is the rustdoc, not the book.
+scripts. `mdbook serve book --open` serves it locally, with `mdbook` installed; `book/book/` is
+build output and is ignored. Reference is the rustdoc, not the book.
 
 The book is written for a reader using `airsl`, not for one maintaining it:
 
@@ -300,9 +312,10 @@ Commits follow Conventional Commits with a scope naming the affected area (`fix(
   subagent, however small: reading or searching files, probes, builds, gate runs, edits, status
   flips, and verification. Batch independent jobs into parallel subagents.
 - The main thread reports only the outcome of each job, never the job's raw output.
-- Keep the author's machine responsive: cargo runs with `CARGO_BUILD_JOBS=2`, builds run one at a
-  time, at most one Docker container runs at once, and no emulated-architecture builds run
-  locally (use a CI runner for another architecture).
+- Keep the author's machine responsive: cargo runs with `CARGO_BUILD_JOBS=2`, buildl runs two
+  actions at a time (`workers` in `buildl.toml`) and one gate run at a time, at most one Docker
+  container runs at once, and no emulated-architecture builds run locally (use a CI runner for
+  another architecture).
 
 ## Agent setup
 

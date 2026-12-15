@@ -15,7 +15,7 @@
 //! - `readme`: reading an example directory's `## Output` blocks and marker files.
 //!
 //! Non-responsibilities: the Lua transcripts of the book appendices and compiling the shipped
-//! `.lua` files, which stay with `cargo make examples`.
+//! `.lua` files, which stay with `//:examples`.
 
 mod lua;
 mod readme;

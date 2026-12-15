@@ -1,0 +1,9 @@
+# buildl leaves these out of b.sources: cargo's own tree, git's, the book's
+# rendered output (built by mdbook, read by no gate step), and the two SDLC
+# probe trees (read by no gate step; they hold a `lua@5.4.json` each, and `@`
+# is not allowed in a source path, so leaving them in fails `buildl check`).
+target/
+.git/
+book/book/
+.agentstacks/
+.claudestacks/

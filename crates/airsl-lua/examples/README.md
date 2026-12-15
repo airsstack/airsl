@@ -39,9 +39,9 @@ reader who installed the rock. From a checkout nothing is installed, so build th
 `LUA_CPATH` at it. The `;;` at the end keeps the interpreter's own search path:
 
 ```bash
-cargo make native-load
-LUA_CPATH="$PWD/target/native/lua54/?.so;;" lua5.4 crates/airsl-lua/examples/common/hello-require/main.lua
-LUA_CPATH="$PWD/target/native/luajit/?.so;;" luajit crates/airsl-lua/examples/common/hello-require/main.lua
+buildl build //:native-lua54 //:native-luajit
+LUA_CPATH="$PWD/out/native/lua54/?.so;;" lua5.4 crates/airsl-lua/examples/common/hello-require/main.lua
+LUA_CPATH="$PWD/out/native/luajit/?.so;;" luajit crates/airsl-lua/examples/common/hello-require/main.lua
 ```
 
 A module built for one Lua does not load into the other, so the directory has to match the
@@ -90,13 +90,13 @@ One `## Output` block, and both interpreters print it.
   does not read, so the Neovim example writes with `io.write` and the rest with `print`.
 - **Nothing is written inside the repository.** An example that needs a directory makes a temporary
   one and removes it.
-- **The gate keeps the `## Output` blocks true.** `cargo make dod` runs each `common` example under
+- **The gate keeps the `## Output` blocks true.** It runs each `common` example under
   both interpreters and each `lua54` and `luajit` example under its own, through the `docs-check`
   crate, and fails unless what it printed is exactly the block. A missing interpreter or an unbuilt
   module fails it with the fix named; it never skips. `AIRSL_LUA54` and `AIRSL_LUAJIT` name the
-  interpreters, the same variables `cargo make native-load` reads.
-- **Neovim is checked on its own.** `cargo make dod` needs no editor, so the Neovim example is
-  compared by `cargo make nvim-examples`, which CI runs on Linux and macOS. `AIRSL_NVIM` names the
+  interpreters, the same variables the native targets read.
+- **Neovim is checked on its own.** The gate needs no editor, so the Neovim example is
+  compared by `buildl test //:nvim-examples`, which CI runs on Linux and macOS. `AIRSL_NVIM` names the
   Neovim, `nvim` by default.
 
 ## See also

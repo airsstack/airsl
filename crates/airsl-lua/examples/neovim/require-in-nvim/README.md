@@ -4,7 +4,7 @@ Loads the native module inside Neovim and uses `json`, `hash` and `path`. It nee
 newer, which added `nvim -l`.
 
 Neovim embeds LuaJIT, so the package is `airsstack-luajit`. This example is not run by
-`cargo make dod`, which needs no editor; `cargo make nvim-examples` runs it.
+the gate, which needs no editor; `buildl test //:nvim-examples` runs it.
 
 ## Install
 
@@ -29,17 +29,17 @@ From a checkout, there is nothing installed for LuaRocks to find, so put the bui
 search path yourself. The script asks LuaRocks only when `require` cannot already find the module:
 
 ```bash
-cargo make nvim-examples
+buildl test //:nvim-examples
 ```
 
 or, by hand:
 
 ```bash
-cargo make native-load
-LUA_CPATH="$PWD/target/native/luajit/?.so;;" nvim --headless -u NONE -l crates/airsl-lua/examples/neovim/require-in-nvim/main.lua
+buildl build //:native-luajit
+LUA_CPATH="$PWD/out/native/luajit/?.so;;" nvim --headless -u NONE -l crates/airsl-lua/examples/neovim/require-in-nvim/main.lua
 ```
 
-`AIRSL_NVIM` names the Neovim that `cargo make nvim-examples` runs, `nvim` by default.
+`AIRSL_NVIM` names the Neovim that `buildl test //:nvim-examples` runs, `nvim` by default.
 
 ## Output
 

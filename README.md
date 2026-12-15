@@ -67,24 +67,24 @@ or run the scripts in [`crates/airsl-lua/examples`](crates/airsl-lua/examples).
 ## Development
 
 ```sh
-cargo make dod      # the gate: fmt, clippy, rustdoc, tests, doctests, all warnings as errors
-cargo make rocks    # build, pack and load both LuaRocks packages of the native module
-cargo make book     # serve the book locally with live reload
-cargo make deny     # advisories, licences, duplicates, sources
-cargo make install  # install the airsl command from this checkout
+buildl plugins fetch   # once: fetch the rust plugin
+buildl build            # the airsl binary and both native libraries
+buildl test             # everything, including the LuaRocks and Neovim steps
 ```
 
-The tasks need [cargo-make](https://github.com/sagiegurari/cargo-make)
-(`cargo install --locked cargo-make`). CI runs `cargo make dod`, so a green local run and a green
-pipeline mean the same thing.
+The gate is `buildl build` plus the ten-target `buildl test` command in [AGENTS.md](AGENTS.md),
+which lists the gate targets and leaves out the extras. CI runs the same two commands, so a green
+local run and a green pipeline mean the same thing.
 
-`cargo make dod` loads the native module into a real Lua 5.4 and a real LuaJIT, so it needs `lua5.4`
-and `luajit` on `PATH`, or `AIRSL_LUA54` and `AIRSL_LUAJIT` naming the interpreters. `cargo make
-rocks` is not part of the gate. It builds the packages, so it needs Rust and cargo-make as well as
-the network, because luarocks fetches the build backend, and luarocks on `PATH` or `AIRSL_LUAROCKS`
-naming it. It then loads each package into its interpreter, so it needs the same `lua5.4` and
-`luajit` as the gate. Where luarocks cannot find an interpreter by itself, `AIRSL_LUA54_DIR` and
-`AIRSL_LUAJIT_DIR` name the directory of each.
+The build needs [buildl](https://github.com/airsstack/buildl) and `airsl` on `PATH`: install the
+`.buildl-version` release of buildl, and `cargo install --path crates/airsl-cli --locked --force`
+for `airsl`. The gate loads the native module into a real Lua 5.4 and a real LuaJIT, so it needs
+`lua5.4` and `luajit` on `PATH`, or `AIRSL_LUA54` and `AIRSL_LUAJIT` naming the interpreters.
+`buildl test //:rocks` is not part of the gate. It builds the packages, so it needs the network,
+because luarocks fetches the build backend, and luarocks on `PATH` or `AIRSL_LUAROCKS` naming it.
+It then loads each package into its interpreter, so it needs the same `lua5.4` and `luajit` as the
+gate. Where luarocks cannot find an interpreter by itself, `AIRSL_LUA54_DIR` and `AIRSL_LUAJIT_DIR`
+name the directory of each.
 
 ## Releases
 

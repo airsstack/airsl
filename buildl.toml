@@ -1,0 +1,40 @@
+[workspace]
+name   = "airsl"
+entry  = "build.lua"
+out    = "out"
+config = 1
+
+# The Definition-of-Done gate as buildl sees it. Only direct children are listed:
+# our own targets run `airsl` (Lua scripts) and `cargo` (single commands)
+# directly, and `sh` is there for the rust plugin alone, whose every target
+# runs through `sh -c` (user-approved: it limits less from here on). lua5.4
+# and luajit run as children of `airsl` (as rustc and the linker run as
+# children of cargo), so the ceiling does not see them. `airsl` is the one
+# program beyond what plain cargo uses: it runs the Lua scripts, and like lua5.4
+# it is a prerequisite on PATH.
+[ceiling]
+proc.run    = ["airsl", "cargo", "sh"]
+env.read    = ["HOME", "PATH", "AIRSL_LUA54", "AIRSL_LUAJIT", "AIRSL_NVIM", "AIRSL_LUAROCKS", "AIRSL_LUA54_DIR", "AIRSL_LUAJIT_DIR"]
+env.unkeyed = ["HOME", "PATH", "AIRSL_LUA54", "AIRSL_LUAJIT", "AIRSL_NVIM", "AIRSL_LUAROCKS", "AIRSL_LUA54_DIR", "AIRSL_LUAJIT_DIR"]
+fs.read     = ["."]
+fs.write    = ["out", ".buildl"]
+
+# A cold cargo action (vendored Lua plus the workspace's own crates) outruns
+# the 10m default; buildl's own workspace uses the same 30m.
+[execution]
+# Two actions at a time: the most the author's laptop runs while a gate is going.
+workers = 2
+timeout = "30m"
+
+# The rust plugin builds the shipped binary below. Its cap holds only what it
+# uses here: `sh` (every plugin target runs through `sh -c`), HOME and PATH
+# unkeyed for cargo, and the network for crate downloads. No `rustc`: that is
+# only for version_probe and rust.platform, which no call here uses.
+[plugins.rust]
+github      = "airsstack/buildl"
+rev         = "plugin-rust-v0.2.1"
+dir         = "plugins/rust"
+proc.run    = ["sh"]
+env.read    = ["HOME", "PATH"]
+env.unkeyed = ["HOME", "PATH"]
+network     = true
